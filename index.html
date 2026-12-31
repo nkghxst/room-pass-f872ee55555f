@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-WtK3LV6J0wUrWkZlms2hgDkMqK1vBCfdD0by4vW0XnI=' 'sha256-oMc3sove4oApsrgeD3khdurMHDRybbDbeii3BjIKsh0='; style-src 'unsafe-inline'; connect-src https://nkghxst.github.io/room-pass-f872ee55555f/room.bin; img-src data:; media-src blob:">
+<title>Private preview</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;font:17px/1.5 system-ui,sans-serif;color:#f3ebdd;background:#191a20}
+*{box-sizing:border-box}
+body{margin:0;display:grid;min-height:100svh;align-items:center;justify-items:center;padding:28px}
+main{width:min(100%,480px)}
+header,footer{display:flex;align-items:center;gap:17px}
+header{color:#ffc38c;text-transform:uppercase;letter-spacing:.13em;font:bold 12px/1.25 ui-monospace,monospace}
+header::after{content:"";border-top:1px solid #4e4746;flex:1}
+svg{width:54px;flex:none}
+h1{font-size:clamp(29px,6.5vw,43px);line-height:1.13;font-weight:610;letter-spacing:-.045em;text-wrap:balance;margin:28px 0 12px}
+p{margin:0 0 20px;max-width:45ch;color:#ceccd3}
+code,kbd{color:#ffca97;font:600 16px ui-monospace,monospace}
+#retry{background:#ffbe86;color:#201710;font:600 16px system-ui;border:none;padding:11px 20px;cursor:pointer;border-radius:5px}
+footer{justify-content:space-between;margin:28px 0 16px;font:14px ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#ffca97}
+progress{display:block;appearance:none;width:100%;height:6px;border:0;background:#403e44;accent-color:#ffbd81}
+progress::-webkit-progress-bar{background:#403e44}progress::-webkit-progress-value{background:#ffbd81}
+progress::-moz-progress-bar{background:#ffbd81}
+#hints{font:15px/1.8 system-ui}
+small{font-size:14px;color:#aaa7b0}
+@media(prefers-reduced-motion:no-preference){.turn svg{animation:spin 4.8s infinite linear}@keyframes spin{to{transform:rotate(360deg)}}}
+</style>
+</head>
+<body>
+<main aria-live="polite">
+<header><svg viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="30" cy="30" r="27"/><circle cx="30" cy="30" r="22" stroke-dasharray="23 9 8 29"/><circle cx="30" cy="30" r="17" stroke-dasharray="2 8 21 22"/><circle cx="30" cy="30" r="10" stroke-width="5"/><circle cx="30" cy="30" r="1.8" fill="currentColor"/></svg>Private preview</header>
+<h1 id="heading">Open the full invite</h1>
+<p id="info">Use the original link you were sent, including everything after the <code>#</code>. If the link was cut short, ask the sender to share it again.</p>
+<noscript>Enable JavaScript to open this preview.</noscript>
+<div hidden id="meter"><footer><span id="step"></span><span id="amount"></span></footer><progress id="bar" max="100" value="0"></progress></div>
+<p hidden id="hints"><kbd>W A S D</kbd> to walk &nbsp; · &nbsp; Drag or use <kbd>← ↑ ↓ →</kbd> to look.<br>Using a gamepad? Tap <kbd>B</kbd> or <kbd>○</kbd> once the room opens.</p>
+<button hidden id="retry" type="button">Try again</button>
+<small id="tip">Open in a full browser. Desktop Chrome or Edge works best.</small>
+</main>
+<script>
+(() => {
+  'use strict';
+  const base=new URL('.',location.href),$=id=>document.getElementById(id);
+  const expected=24082827, path=new URL('room.bin',base);
+  let busy=false;
+  function say(title,note){
+    $('heading').textContent=title;$('info').textContent=note;
+  }
+  function meter(n,label){
+    $('bar').value=n;$('amount').textContent=n+'%';$('step').textContent=label;
+  }
+  function loading(on){
+    $('meter').hidden=$('hints').hidden=!on;
+    $('retry').hidden=true;document.body.classList.toggle('turn',on);
+  }
+  async function openInvite(code){
+    if(busy)return;
+    if(!code||!code.startsWith('#v1-'))return;
+    if(!/^#v1-[a-zA-Z0-9_-]{43}$/.test(code)){
+      say('The invite looks incomplete','Open the original link, including the full part after the #.');return;
+    }
+    if(!isSecureContext||!globalThis.crypto?.subtle||!globalThis.DecompressionStream){
+      say('Use a current browser','Open the full HTTPS invite in an up-to-date Chrome, Edge, Safari or Firefox window.');return;
+    }
+    busy=true;loading(true);
+    say('Opening the studio','Your browser will unlock the room on this device.');
+    meter(0,'Downloading  ·  '+(expected/1e6).toFixed(1)+' MB');
+    let complete=false,verified=false;
+    const ctrl=new AbortController();
+    let timeout;
+    function bump(){clearTimeout(timeout);timeout=setTimeout(()=>ctrl.abort(),45000)}
+    try{
+      const raw=Uint8Array.from(atob(code.slice(4).replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);raw.fill(0);
+      bump();
+      const resp=await fetch(path,{mode:'same-origin',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:ctrl.signal});
+      if(!resp.ok)throw Error('http');
+      const bytes=new Uint8Array(expected),reader=resp.body.getReader();
+      let offset=0;
+      for(;;){
+        const {value,done}=await reader.read();
+        if(done)break;
+        bump();bytes.set(value,offset);offset+=value.length;
+        meter(Math.floor(90*offset/expected),'Downloading  ·  '+(offset/1e6).toFixed(1)+' / '+(expected/1e6).toFixed(1)+' MB');
+      }
+      clearTimeout(timeout);
+      if(offset!==expected)throw Error('partial');
+      complete=true;meter(91,'Unlocking on this device');
+      const zip=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),tagLength:128},key,bytes.subarray(12));
+      verified=true;meter(95,'Unpacking the room');
+      const html=await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      if(!html.startsWith('<!doctype html>'))throw Error('format');
+      meter(100,'Starting the viewer');
+      history.replaceState(null,'',base.pathname+'#walkthrough');
+      document.open();document.write(html);document.close();
+    }catch(e){
+      clearTimeout(timeout);ctrl.abort();busy=false;
+      if(!$('meter'))return;
+      loading(false);
+      if(complete&&!verified){
+        say('This invite didn’t unlock','Check the complete link with the sender. The room has stayed locked.');return;
+      }
+      say('The room didn’t finish loading','Check your connection or open the original invite in a current desktop browser.');
+      $('retry').hidden=false;$('retry').onclick=()=>openInvite(code);
+    }
+  }
+  function start(){
+    if(busy)return;
+    const code=location.hash;
+    if(code)history.replaceState(null,'',base.pathname);
+    openInvite(code);
+  }
+  addEventListener('hashchange',start);start();
+})();
+</script>
+</body>
+</html>
