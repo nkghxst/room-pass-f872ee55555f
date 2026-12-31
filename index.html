@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-ahadP3McbbiPrsCcIZQqWOsH+RdDbPCkGmlpyAj6LHk=' 'sha256-xM5gzSgxsqQGJCASNcWK1DNaUgcb63zbFWWu1LGB2Ak='; style-src 'unsafe-inline'; connect-src https://nkghxst.github.io/room-pass-f872ee55555f/room.bin; img-src data:; media-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-PFqS7HrapDofzEOnxtt9rdrw+AozayEs9W9aJoyakxY=' 'sha256-A8//LG2aT+rMkeTUXtSZwP3jTikpAEeEFDe3uXpohwY='; style-src 'unsafe-inline'; connect-src https://nkghxst.github.io/room-pass-f872ee55555f/room.bin; img-src data:; media-src blob:">
 <title>Private preview</title>
 <link rel="icon" href="data:,">
 <style>
@@ -25,6 +25,7 @@ footer{justify-content:space-between;margin:28px 0 16px;font:14px ui-monospace,m
 progress{display:block;appearance:none;width:100%;height:6px;border:0;background:#403e44;accent-color:#ffbd81}
 progress::-webkit-progress-bar{background:#403e44}progress::-webkit-progress-value{background:#ffbd81}
 progress::-moz-progress-bar{background:#ffbd81}
+#meter{margin-bottom:17px}
 #hints{font:15px/1.8 system-ui}
 small{font-size:14px;color:#aaa7b0}
 @media(prefers-reduced-motion:no-preference){.turn svg{animation:spin 4.8s infinite linear}@keyframes spin{to{transform:rotate(360deg)}}}
@@ -34,18 +35,23 @@ small{font-size:14px;color:#aaa7b0}
 <main aria-live="polite">
 <header><svg viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="30" cy="30" r="27"/><circle cx="30" cy="30" r="22" stroke-dasharray="23 9 8 29"/><circle cx="30" cy="30" r="17" stroke-dasharray="2 8 21 22"/><circle cx="30" cy="30" r="10" stroke-width="5"/><circle cx="30" cy="30" r="1.8" fill="currentColor"/></svg>Private preview</header>
 <h1 id="heading">Open the full invite</h1>
-<p id="info">Use the original link you were sent, including everything after the <code>#</code>. If the link was cut short, ask the sender to share it again.</p>
+<p id="info">Copy the whole link from the original message, including everything after the <code>#</code>. Paste it into the address bar in Safari, Chrome or Edge.</p>
 <noscript>Enable JavaScript to open this preview.</noscript>
 <div hidden id="meter"><footer><span id="step"></span><span id="amount"></span></footer><progress id="bar" max="100" value="0"></progress></div>
 <p hidden id="hints"><kbd>W A S D</kbd> to walk &nbsp; · &nbsp; Drag or use <kbd>← ↑ ↓ →</kbd> to look.<br>Using a gamepad? Tap <kbd>B</kbd> or <kbd>○</kbd> once the room opens.</p>
 <button hidden id="retry" type="button">Try again</button>
-<small id="tip">Open in a full browser. Desktop Chrome or Edge works best.</small>
+<small id="tip">Keep the original link to reopen the room.</small>
 </main>
 <script>
 (() => {
   'use strict';
   const base=new URL('.',location.href),$=id=>document.getElementById(id);
   const expected=24771202, path=new URL('room.bin?r=9e10b493177276f4',base);
+  const previous=history.state?.roomLoad;
+  const attempts=Number.isInteger(previous)&&previous>0?Math.min(previous,2):0;
+  const clear=()=>history.replaceState(null,'',base.pathname);
+  if(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
+    $('hints').textContent='Drag to look around. Tap an object to see what you can do with it.';
   let busy=false;
   function say(title,note){
     $('heading').textContent=title;$('info').textContent=note;
@@ -57,17 +63,46 @@ small{font-size:14px;color:#aaa7b0}
     $('meter').hidden=$('hints').hidden=!on;
     $('retry').hidden=true;document.body.classList.toggle('turn',on);
   }
-  async function openInvite(code){
+  function retry(){
+    $('retry').hidden=false;
+    $('retry').onclick=()=>openInvite(location.hash,true);
+  }
+  function present(html){
+    // Open at the same doorway without changing the address until the viewer has painted.
+    const opening='const initialHash=window.location?.hash;';
+    if(!html.startsWith('<!doctype html>')||!html.includes(opening))throw Error('format');
+    const viewer=html.replace(opening,"const initialHash='#walkthrough';");
+    document.open();document.write(viewer);document.close();
+    function afterDraw(){
+      const status=$('startup');
+      if(status?.hidden&&$('room')?.width){
+        if(location.hash.startsWith('#v1-'))history.replaceState(null,'',base.pathname+'#walkthrough');
+        return;
+      }
+      if(!status||status.textContent.startsWith('Could not draw')){
+        clear();return;
+      }
+      requestAnimationFrame(afterDraw);
+    }
+    requestAnimationFrame(afterDraw);
+  }
+  async function openInvite(code,manual=false){
     if(busy)return;
-    if(!code||!code.startsWith('#v1-'))return;
+    if(!code||!code.startsWith('#v1-')){if(code)clear();return}
     if(!/^#v1-[a-zA-Z0-9_-]{43}$/.test(code)){
-      say('The invite looks incomplete','Open the original link, including the full part after the #.');return;
+      clear();say('The invite looks incomplete','Open the original link, including the full part after the #.');return;
     }
     if(!isSecureContext||!globalThis.crypto?.subtle||!globalThis.DecompressionStream){
-      say('Use a current browser','Open the full HTTPS invite in an up-to-date Chrome, Edge, Safari or Firefox window.');return;
+      clear();say('Use a current browser','Open the full HTTPS invite in an up-to-date Chrome, Edge, Safari or Firefox window.');return;
     }
+    if(attempts>=2&&!manual){
+      say('Loading was interrupted twice','Try again here, or paste the full original link into Safari or Chrome. A laptop can open the same link.');
+      retry();return;
+    }
+    // Keep the original fragment during startup. History state contains only an attempt count.
+    history.replaceState({roomLoad:manual?2:attempts+1},'');
     busy=true;loading(true);
-    say('Opening the studio','Your browser will unlock the room on this device.');
+    say(attempts?'Reopening the studio':'Opening the studio','Your browser will unlock the room on this device.');
     meter(0,'Downloading  ·  '+(expected/1e6).toFixed(1)+' MB');
     let complete=false,verified=false;
     const ctrl=new AbortController();
@@ -79,7 +114,8 @@ small{font-size:14px;color:#aaa7b0}
       bump();
       const resp=await fetch(path,{mode:'same-origin',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:ctrl.signal});
       if(!resp.ok)throw Error('http');
-      const bytes=new Uint8Array(expected),reader=resp.body.getReader();
+      let bytes=new Uint8Array(expected);
+      const reader=resp.body.getReader();
       let offset=0;
       for(;;){
         const {value,done}=await reader.read();
@@ -90,29 +126,30 @@ small{font-size:14px;color:#aaa7b0}
       clearTimeout(timeout);
       if(offset!==expected)throw Error('partial');
       complete=true;meter(91,'Unlocking on this device');
-      const zip=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),tagLength:128},key,bytes.subarray(12));
+      let zip=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),tagLength:128},key,bytes.subarray(12));
+      bytes=null;
       verified=true;meter(95,'Unpacking the room');
-      const html=await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-      if(!html.startsWith('<!doctype html>'))throw Error('format');
+      const stream=new Response(zip).body.pipeThrough(new DecompressionStream('gzip'));
+      zip=null;
+      const html=await new Response(stream).text();
+      if(location.hash!==code){busy=false;loading(false);start();return}
       meter(100,'Starting the viewer');
-      history.replaceState(null,'',base.pathname+'#walkthrough');
-      document.open();document.write(html);document.close();
+      present(html);
     }catch(e){
       clearTimeout(timeout);ctrl.abort();busy=false;
-      if(!$('meter'))return;
+      if(!$('meter')){clear();return}
       loading(false);
+      if(location.hash!==code){start();return}
       if(complete&&!verified){
-        say('This invite didn’t unlock','Check the complete link with the sender. The room has stayed locked.');return;
+        clear();say('This invite didn’t unlock','Check the complete link with the sender. The room has stayed locked.');return;
       }
-      say('The room didn’t finish loading','Check your connection or open the original invite in a current desktop browser.');
-      $('retry').hidden=false;$('retry').onclick=()=>openInvite(code);
+      say('The room didn’t finish loading','Check your connection and try again, or open the original link in a full browser.');
+      retry();
     }
   }
   function start(){
     if(busy)return;
-    const code=location.hash;
-    if(code)history.replaceState(null,'',base.pathname);
-    openInvite(code);
+    openInvite(location.hash);
   }
   addEventListener('hashchange',start);start();
 })();
