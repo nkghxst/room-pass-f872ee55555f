@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-PFqS7HrapDofzEOnxtt9rdrw+AozayEs9W9aJoyakxY=' 'sha256-A8//LG2aT+rMkeTUXtSZwP3jTikpAEeEFDe3uXpohwY='; style-src 'unsafe-inline'; connect-src https://nkghxst.github.io/room-pass-f872ee55555f/room.bin; img-src data:; media-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-1FUrd4UJTxbkCI2Pf11zDGowTUbNCQX/CE0OYf1BKuE=' 'sha256-gHmebG4pQBU4JsWhtbP67b9inXFk5jt4J2P41zgmC28='; style-src 'unsafe-inline'; connect-src https://nkghxst.github.io/room-pass-f872ee55555f/room.bin; img-src data:; media-src blob:">
 <title>Private preview</title>
 <link rel="icon" href="data:,">
 <style>
@@ -46,7 +46,7 @@ small{font-size:14px;color:#aaa7b0}
 (() => {
   'use strict';
   const base=new URL('.',location.href),$=id=>document.getElementById(id);
-  const expected=24771202, path=new URL('room.bin?r=9e10b493177276f4',base);
+  const expected=26553458, path=new URL('room.bin?r=3a1db16e9069f0f2',base);
   const previous=history.state?.roomLoad;
   const attempts=Number.isInteger(previous)&&previous>0?Math.min(previous,2):0;
   const clear=()=>history.replaceState(null,'',base.pathname);
